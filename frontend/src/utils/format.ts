@@ -42,6 +42,11 @@ export function formatTimestamp(iso: string): string {
   });
 }
 
-export function formatProviderLabel(provider: "gemini" | "groq", model: string): string {
-  return provider === "gemini" ? `Gemini (${model})` : `Groq Fallback (${model})`;
+export function formatProviderLabel(
+  provider: "gemini" | "groq" | "local",
+  model: string
+): string {
+  if (provider === "gemini") return `Gemini (${model})`;
+  if (provider === "groq") return `Groq Fallback (${model})`;
+  return `Local Digest (${model})`;
 }

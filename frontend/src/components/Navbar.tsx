@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import {
   Bookmark,
+  Bot,
   Clock,
   Globe,
   Landmark,
@@ -19,6 +20,7 @@ interface NavbarProps {
   searchQuery: string;
   onSearchSubmit: (query: string) => void;
   onOpenBriefing: () => void;
+  onOpenChat: () => void;
   savedCount: number;
 }
 
@@ -35,6 +37,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   searchQuery,
   onSearchSubmit,
   onOpenBriefing,
+  onOpenChat,
   savedCount,
 }) => {
   const [draftQuery, setDraftQuery] = useState(searchQuery);
@@ -100,6 +103,15 @@ export const Navbar: React.FC<NavbarProps> = ({
           )}
 
           <div className="order-2 flex items-center gap-2 sm:order-3">
+            <button
+              type="button"
+              onClick={onOpenChat}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-sm font-medium text-indigo-700 transition hover:bg-indigo-100"
+            >
+              <Bot className="h-4 w-4" />
+              <span>Ask PulseBot</span>
+            </button>
+
             <button
               type="button"
               onClick={onOpenBriefing}

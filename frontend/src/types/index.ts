@@ -1,5 +1,5 @@
 export type NewsCategory = "tech" | "finance" | "global" | "sports";
-export type AIProvider = "gemini" | "groq";
+export type AIProvider = "gemini" | "groq" | "local";
 export type ActiveTab = NewsCategory | "saved" | "history";
 
 export interface Article {
@@ -45,6 +45,13 @@ export interface ArticleQAResponse {
   article_id: string;
   question: string;
   answer: string;
+  provider: AIProvider;
+  model: string;
+}
+
+export interface FeedChatResponse {
+  reply: string;
+  referenced_titles: string[];
   provider: AIProvider;
   model: string;
 }

@@ -6,18 +6,20 @@ PulseRead is a full-stack AI-curated news reader built with **FastAPI**, **React
 
 ## Implemented Features
 
-- **Normalized, Paginated News Feeds (`/api/news`)**
+- **Infinite-Scroll Normalized News Feeds (`/api/news`)**
   - Category feeds for **Tech** (`technology`), **Finance** (`business`), **Global** (`world`), and **Sports** (`sports`) via the GNews API.
-  - Optional keyword filtering (`q`) within the selected category and pagination metadata (`page`, `page_size`, `total_articles`, `total_pages`, `has_prev`, `has_next`).
-- **3-Bullet "Vibe Check" Summaries (`/api/ai/vibe-check`)**
-  - Uses `gemini-2.5-flash` via the `google-genai` SDK to generate a 3-bullet summary (what happened, why it matters, editorial takeaway), tone label, and sentiment tag.
+  - `IntersectionObserver`-driven infinite scroll on the main viewport (with manual "Load more" fallback), optional keyword filtering (`q`), and pagination metadata (`page`, `page_size`, `total_articles`, `total_pages`, `has_prev`, `has_next`).
+- **3-Bullet "Summarize / Vibe Check" Engine (`/api/ai/vibe-check`)**
+  - Clicking **Summarize** on an article card uses `gemini-2.5-flash` via the `google-genai` SDK to condense the article into a 3-bullet summary, tone label, and sentiment tag, replacing the card snippet with a toggle back to the original content.
   - Client-side per-article caching avoids redundant AI calls during a session.
-- **Grounded Article Q&A (`/api/ai/qa`)**
-  - Interactive Q&A drawer inside the article modal with suggested starter prompts and multi-turn conversation support grounded in the article's title, description, and content snippet.
-- **Personalized Daily Briefing (`/api/ai/daily-briefing`)**
+- **Reading Mode & Grounded Article Q&A (`/api/ai/qa`)**
+  - Clicking a card thumbnail or headline opens Reading Mode with the article snippet, explicit **Add to History** and **Bookmark** actions, and an interactive multi-turn Q&A assistant.
+- **Extra Chatbot Feature 1 — Personalized Daily Briefing (`/api/ai/daily-briefing`)**
   - Infers reader interests from MongoDB-persisted reading history and saved articles, fetches fresh category headlines, and synthesizes a structured briefing with category takeaways and highlighted titles.
-- **Optional Groq Fallback**
-  - Automatically falls back to Groq's chat completions API if `GROQ_API_KEY` is configured and Gemini is unconfigured or returns an error.
+- **Extra Chatbot Feature 2 — PulseBot News Concierge (`/api/ai/chat`)**
+  - Slide-over multi-article chatbot drawer grounded in the active feed headlines, saved bookmarks, and reading history.
+- **Groq & Local Extractive Fallback**
+  - Automatically falls back to Groq's chat completions API if `GROQ_API_KEY` is configured and Gemini fails/is unset, or to a deterministic server-side extractive digest (`local`) when neither AI API key is configured.
 - **MongoDB Atlas-Compatible Persistence (`/api/library/*`)**
   - Stores **Saved Articles** and **Reading History** (with `last_read_at` and `read_count` upsert tracking) in MongoDB via `motor`.
   - Supports `mongodb://` local instances and `mongodb+srv://` MongoDB Atlas clusters.
@@ -68,6 +70,7 @@ PulseRead/
         └── components/
             ├── ArticleModal.tsx
             ├── BriefingModal.tsx
+            ├── ChatDrawer.tsx
             ├── LibraryView.tsx
             ├── Navbar.tsx
             ├── NewsCard.tsx
@@ -161,6 +164,7 @@ Open `http://localhost:5173`. Vite proxies `/api/*` requests to `http://localhos
 - `GET /api/news?category={tech|finance|global|sports}&page=1&page_size=10&q=...` — Normalized, paginated GNews feed.
 - `POST /api/ai/vibe-check` — 3-bullet Vibe Check summary + sentiment tag.
 - `POST /api/ai/qa` — Grounded article Q&A.
+- `POST /api/ai/chat` — PulseBot multi-article feed & library concierge chat.
 - `POST /api/ai/daily-briefing` — Personalized Daily Briefing from reading history, saved articles, and fresh headlines.
 - `GET /api/library/saved`, `POST /api/library/saved`, `DELETE /api/library/saved/{article_id}` — Saved articles CRUD.
 - `GET /api/library/history`, `POST /api/library/history`, `DELETE /api/library/history/{article_id}`, `DELETE /api/library/history` — Reading history CRUD.

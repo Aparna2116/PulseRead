@@ -2,6 +2,8 @@ import React, { useEffect, useState } from "react";
 import {
   Bookmark,
   BookmarkCheck,
+  Check,
+  Clock,
   ExternalLink,
   Loader2,
   Send,
@@ -20,11 +22,13 @@ import {
 interface ArticleModalProps {
   article: Article | null;
   isSaved: boolean;
+  isInHistory: boolean;
   vibeCheck?: VibeCheckResponse;
   vibeLoading?: boolean;
   vibeError?: string;
   onClose: () => void;
   onToggleSave: (article: Article) => void;
+  onAddToHistory: (article: Article) => void;
   onTriggerVibeCheck: (article: Article) => void;
 }
 
@@ -37,11 +41,13 @@ const SUGGESTED_QUESTIONS = [
 export const ArticleModal: React.FC<ArticleModalProps> = ({
   article,
   isSaved,
+  isInHistory,
   vibeCheck,
   vibeLoading = false,
   vibeError,
   onClose,
   onToggleSave,
+  onAddToHistory,
   onTriggerVibeCheck,
 }) => {
   const [messages, setMessages] = useState<QAMessage[]>([]);
@@ -102,7 +108,24 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onAddToHistory(article)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
+                isInHistory
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-slate-200 text-slate-600 hover:bg-slate-50"
+              }`}
+            >
+              {isInHistory ? (
+                <Check className="h-3.5 w-3.5" />
+              ) : (
+                <Clock className="h-3.5 w-3.5" />
+              )}
+              <span>{isInHistory ? "In History" : "Add to History"}</span>
+            </button>
+
             <button
               type="button"
               onClick={() => onToggleSave(article)}
@@ -117,7 +140,7 @@ export const ArticleModal: React.FC<ArticleModalProps> = ({
               ) : (
                 <Bookmark className="h-3.5 w-3.5" />
               )}
-              <span>{isSaved ? "Saved" : "Save"}</span>
+              <span>{isSaved ? "Bookmarked" : "Bookmark"}</span>
             </button>
 
             <a

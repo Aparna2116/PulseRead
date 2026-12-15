@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Bookmark,
   BookmarkCheck,
@@ -40,17 +40,37 @@ export const NewsCard: React.FC<NewsCardProps> = ({
   onExternalRead,
 }) => {
   const [imageBroken, setImageBroken] = useState(false);
+  const [showSummary, setShowSummary] = useState(false);
   const categoryInfo = CATEGORY_META[article.category];
+
+  useEffect(() => {
+    if (vibeCheck) {
+      setShowSummary(true);
+    }
+  }, [vibeCheck]);
+
+  const handleSummarizeClick = () => {
+    if (vibeCheck) {
+      setShowSummary((prev) => !prev);
+      return;
+    }
+    onTriggerVibeCheck(article);
+  };
 
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-slate-300 hover:shadow-md">
-      <div className="relative h-44 w-full overflow-hidden bg-slate-100">
+      <button
+        type="button"
+        onClick={() => onOpenArticle(article)}
+        className="relative block h-44 w-full overflow-hidden bg-slate-100 text-left"
+        aria-label={`Open Reading Mode for ${article.title}`}
+      >
         {article.image_url && !imageBroken ? (
           <img
             src={article.image_url}
             alt={article.title}
             onError={() => setImageBroken(true)}
-            className="h-full w-full object-cover"
+            className="h-full w-full object-cover transition duration-300 hover:scale-[1.02]"
             loading="lazy"
           />
         ) : (
@@ -63,7 +83,7 @@ export const NewsCard: React.FC<NewsCardProps> = ({
         >
           {categoryInfo.label}
         </span>
-      </div>
+      </button>
 
       <div className="flex flex-1 flex-col p-4">
         <div className="mb-2 flex items-center justify-between gap-2 text-xs text-slate-500">
@@ -81,25 +101,21 @@ export const NewsCard: React.FC<NewsCardProps> = ({
           </button>
         </h3>
 
-        <p className="mb-4 line-clamp-3 text-sm leading-relaxed text-slate-600">
-          {article.description || "Open article to inspect details or ask AI."}
-        </p>
-
         {vibeError && (
           <div className="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
             {vibeError}
           </div>
         )}
 
-        {vibeCheck && (
-          <div className="mb-4 rounded-xl border border-indigo-100 bg-indigo-50/60 p-3">
+        {vibeCheck && showSummary ? (
+          <div className="mb-4 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-1.5">
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
                   SENTIMENT_CLASSES[vibeCheck.sentiment] ?? SENTIMENT_CLASSES.neutral
                 }`}
               >
-                {vibeCheck.vibe_label}
+                Vibe: {vibeCheck.vibe_label}
               </span>
               <span className="text-[11px] text-slate-500">
                 {formatProviderLabel(vibeCheck.provider, vibeCheck.model)}
@@ -114,13 +130,17 @@ export const NewsCard: React.FC<NewsCardProps> = ({
               ))}
             </ul>
           </div>
+        ) : (
+          <p className="mb-4 line-clamp-3 text-sm leading-relaxed text-slate-600">
+            {article.description || "Open Reading Mode to inspect details or ask AI."}
+          </p>
         )}
 
         <div className="mt-auto flex items-center justify-between gap-2 border-t border-slate-100 pt-3">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
-              onClick={() => onTriggerVibeCheck(article)}
+              onClick={handleSummarizeClick}
               disabled={vibeLoading}
               className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:opacity-60"
             >
@@ -129,7 +149,9 @@ export const NewsCard: React.FC<NewsCardProps> = ({
               ) : (
                 <Sparkles className="h-3.5 w-3.5" />
               )}
-              <span>{vibeCheck ? "Vibe Ready" : "Vibe Check"}</span>
+              <span>
+                {vibeCheck ? (showSummary ? "Show Content" : "Show Summary") : "Summarize"}
+              </span>
             </button>
 
             <button
@@ -138,7 +160,7 @@ export const NewsCard: React.FC<NewsCardProps> = ({
               className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50"
             >
               <MessageSquare className="h-3.5 w-3.5" />
-              <span>Q&amp;A</span>
+              <span>Read &amp; Q&amp;A</span>
             </button>
           </div>
 
@@ -146,8 +168,8 @@ export const NewsCard: React.FC<NewsCardProps> = ({
             <button
               type="button"
               onClick={() => onToggleSave(article)}
-              title={isSaved ? "Remove from Saved" : "Save article"}
-              aria-label={isSaved ? "Remove from Saved" : "Save article"}
+              title={isSaved ? "Remove from Bookmarks" : "Bookmark article"}
+              aria-label={isSaved ? "Remove from Bookmarks" : "Bookmark article"}
               className={`rounded-lg p-1.5 transition ${
                 isSaved
                   ? "bg-indigo-50 text-indigo-600 hover:bg-indigo-100"

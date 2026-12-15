@@ -2,6 +2,7 @@ import type {
   Article,
   ArticleQAResponse,
   DailyBriefingResponse,
+  FeedChatResponse,
   HealthResponse,
   NewsCategory,
   PaginatedArticlesResponse,
@@ -87,6 +88,17 @@ export const api = {
     request<ArticleQAResponse>("/ai/qa", {
       method: "POST",
       body: JSON.stringify({ article, question, history }),
+    }),
+
+  chatWithFeed: (
+    message: string,
+    category: NewsCategory,
+    articles: Article[],
+    history: QAMessage[]
+  ) =>
+    request<FeedChatResponse>("/ai/chat", {
+      method: "POST",
+      body: JSON.stringify({ message, category, articles, history }),
     }),
 
   getDailyBriefing: (focusCategories?: NewsCategory[]) =>
