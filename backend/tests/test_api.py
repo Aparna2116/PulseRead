@@ -304,3 +304,41 @@ def test_library_saved_and_history_crud_and_health():
         cleared = client.delete("/api/library/history")
         assert cleared.status_code == 200
         assert cleared.json()["deleted_count"] == 1
+
+
+def test_ai_feed_chat_and_local_extractive_fallback():
+    settings = Settings(gemini_api_key="", groq_api_key="")
+    repo = FakeLibraryRepo()
+    app = create_app()
+    app.dependency_overrides[get_ai_service] = lambda: AIService(settings)
+    app.dependency_overrides[get_library_repo] = lambda: repo
+
+    article = _sample_article("tech", "7")
+    with TestClient(app) as client:
+        vibe = client.post(
+            "/api/ai/vibe-check",
+            json={
+                "article_id": article["id"],
+                "title": article["title"],
+                "description": article["description"],
+                "content": article["content"],
+                "source_name": article["source_name"],
+                "category": "tech",
+            },
+        )
+        assert vibe.status_code == 200
+        assert vibe.json()["provider"] == "local"
+        assert len(vibe.json()["bullets"]) == 3
+
+        chat = client.post(
+            "/api/ai/chat",
+            json={
+                "message": "Summarize the top story",
+                "category": "tech",
+                "articles": [article],
+                "history": [],
+            },
+        )
+        assert chat.status_code == 200
+        assert chat.json()["provider"] == "local"
+        assert len(chat.json()["referenced_titles"]) == 1

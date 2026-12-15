@@ -20,6 +20,8 @@ from app.schemas import (
     ArticleQAResponse,
     BriefingSection,
     DailyBriefingResponse,
+    FeedChatRequest,
+    FeedChatResponse,
     NewsCategory,
     VibeCheckRequest,
     VibeCheckResponse,
@@ -320,11 +322,100 @@ class AIService:
                 errors.append(f"Groq error: {exc}")
 
         if not self.gemini_enabled and not self.groq_enabled:
-            raise AIServiceUnavailableError(
-                "No AI provider configured. Set GEMINI_API_KEY (or optional GROQ_API_KEY) in .env."
-            )
+            return self._local_fallback(prompt, system_instruction, expect_json), "local", "extractive-v1"
 
         raise AIServiceUnavailableError("AI generation failed: " + " | ".join(errors))
+
+    async def chat_with_news(
+        self,
+        payload: FeedChatRequest,
+        saved_titles: List[str],
+        history_titles: List[str],
+    ) -> FeedChatResponse:
+        """Multi-article conversational assistant grounded in the active feed and user library."""
+        system_instruction = (
+            "You are PulseBot, PulseRead's news concierge chatbot. Help the reader explore, "
+            "compare, or summarize stories across the provided feed articles and their saved/history "
+            "titles. Be concise, accurate, and cite exact article titles when referencing stories."
+        )
+        article_lines = [
+            f"- [{a.category.upper()}] {a.title} ({a.source_name}): {a.description[:180]}"
+            for a in payload.articles[:10]
+        ]
+        history_block = ""
+        if payload.history:
+            recent = payload.history[-6:]
+            history_block = "\nRecent chat:\n" + "\n".join(
+                f"{m.role.upper()}: {m.content}" for m in recent
+            )
+
+        prompt = (
+            f"Active category: {payload.category}\n"
+            f"Feed articles:\n" + ("\n".join(article_lines) or "No articles provided.") + "\n"
+            f"User saved titles: {', '.join(saved_titles[:6]) or 'None'}\n"
+            f"User history titles: {', '.join(history_titles[:6]) or 'None'}\n"
+            f"{history_block}\n"
+            f"User message: {payload.message}"
+        )
+
+        reply, provider, model = await self._generate_text(
+            prompt=prompt,
+            system_instruction=system_instruction,
+            expect_json=False,
+        )
+        referenced = [
+            a.title for a in payload.articles[:10] if a.title.lower() in reply.lower()
+        ][:3]
+        if not referenced and payload.articles:
+            referenced = [a.title for a in payload.articles[:2]]
+
+        return FeedChatResponse(
+            reply=reply.strip(),
+            referenced_titles=referenced,
+            provider=provider,
+            model=model,
+        )
+
+    @staticmethod
+    def _local_fallback(prompt: str, system_instruction: str, expect_json: bool) -> str:
+        """Deterministic server-side fallback when no external AI API key is configured."""
+        lines = [line.strip() for line in prompt.splitlines() if line.strip()]
+        if "Vibe Check" in system_instruction:
+            title = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("Title:")), "Top story")
+            desc = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("Description:")), "")
+            content = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("Content:")), "")
+            source = next((l.split(":", 1)[1].strip() for l in lines if l.startswith("Source:")), "News source")
+            bullets = [
+                f"Headline: {title}",
+                f"Context: {desc or content or 'Coverage reported by ' + source}."[:180],
+                f"Takeaway: Reported via {source}; open Reading Mode to explore details or ask Q&A.",
+            ]
+            return json.dumps(
+                {
+                    "bullets": bullets,
+                    "vibe_label": "Quick Digest",
+                    "sentiment": "analytical",
+                }
+            )
+        if "Daily Briefing" in system_instruction and expect_json:
+            headline_lines = [l.lstrip("- ").strip() for l in lines if l.startswith("- ")]
+            return json.dumps(
+                {
+                    "headline": "PulseRead Local Daily Digest",
+                    "summary": (
+                        f"Compiled {len(headline_lines)} top stories aligned with your reading feed. "
+                        "Configure GEMINI_API_KEY in .env for deeper Gemini 2.5 Flash synthesis."
+                    ),
+                    "sections": [],
+                }
+            )
+        # Q&A / PulseBot conversational fallback
+        relevant = [l for l in lines if l.startswith(("-", "Title:", "Description:", "Content:"))][:4]
+        snippet = " | ".join(relevant) if relevant else "No article context was provided."
+        return (
+            "Based on the available article context (local extractive mode — set GEMINI_API_KEY "
+            f"for full Gemini 2.5 Flash reasoning): {snippet[:420]}"
+        )
 
     async def _call_groq(
         self, prompt: str, system_instruction: str, expect_json: bool = False

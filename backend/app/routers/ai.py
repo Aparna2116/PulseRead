@@ -17,6 +17,8 @@ from app.schemas import (
     ArticleQAResponse,
     DailyBriefingRequest,
     DailyBriefingResponse,
+    FeedChatRequest,
+    FeedChatResponse,
     NewsCategory,
     VibeCheckRequest,
     VibeCheckResponse,
@@ -50,6 +52,44 @@ async def article_qa(
     """Answer a question grounded in a specific news article."""
     try:
         return await ai_service.answer_article_question(payload)
+    except AIServiceUnavailableError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+
+
+@router.post("/chat", response_model=FeedChatResponse)
+async def feed_chat(
+    payload: FeedChatRequest,
+    user_id: str = Depends(get_user_id),
+    repo: LibraryRepository = Depends(get_library_repo),
+    news_service: GNewsService = Depends(get_news_service),
+    ai_service: AIService = Depends(get_ai_service),
+) -> FeedChatResponse:
+    """PulseBot multi-article news concierge grounded in active feed and user library."""
+    saved_titles: List[str] = []
+    history_titles: List[str] = []
+    try:
+        saved_res = await repo.list_saved(user_id=user_id, page=1, page_size=8)
+        history_res = await repo.list_history(user_id=user_id, page=1, page_size=8)
+        saved_titles = [item.article.title for item in saved_res.items]
+        history_titles = [item.article.title for item in history_res.items]
+    except DatabaseUnavailableError as exc:
+        logger.warning("MongoDB unavailable during PulseBot chat: %s", exc)
+
+    articles = list(payload.articles)
+    if not articles:
+        try:
+            feed = await news_service.fetch_feed(category=payload.category, page=1, page_size=8)
+            articles = feed.articles
+        except (NewsConfigurationError, NewsUpstreamError) as exc:
+            logger.warning("Could not fetch fallback articles for PulseBot chat: %s", exc)
+
+    enriched_payload = payload.model_copy(update={"articles": articles})
+    try:
+        return await ai_service.chat_with_news(
+            payload=enriched_payload,
+            saved_titles=saved_titles,
+            history_titles=history_titles,
+        )
     except AIServiceUnavailableError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
 

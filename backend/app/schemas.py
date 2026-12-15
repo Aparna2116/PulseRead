@@ -6,7 +6,7 @@ from typing import List, Literal, Optional
 from pydantic import BaseModel, Field
 
 NewsCategory = Literal["tech", "finance", "global", "sports"]
-AIProvider = Literal["gemini", "groq"]
+AIProvider = Literal["gemini", "groq", "local"]
 
 
 class Article(BaseModel):
@@ -109,6 +109,24 @@ class DailyBriefingResponse(BaseModel):
     based_on_history_count: int
     based_on_saved_count: int
     generated_at: datetime
+    provider: AIProvider
+    model: str
+
+
+class FeedChatRequest(BaseModel):
+    """Request payload for PulseBot multi-article feed & library chat."""
+
+    message: str = Field(..., min_length=2, max_length=600)
+    category: NewsCategory = "tech"
+    articles: List[Article] = Field(default_factory=list)
+    history: List[QAMessage] = Field(default_factory=list)
+
+
+class FeedChatResponse(BaseModel):
+    """Response from PulseBot grounded in feed articles and user library."""
+
+    reply: str
+    referenced_titles: List[str] = Field(default_factory=list)
     provider: AIProvider
     model: str
 
